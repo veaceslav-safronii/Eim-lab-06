@@ -5,8 +5,7 @@ import android.os.Looper
 import android.util.Log
 import android.widget.TextView
 import ro.pub.cs.systems.eim.lab06.clientservercommunication.general.Constants
-import ro.pub.cs.systems.eim.lab06.clientservercommunication.general.Utilities
-import java.io.BufferedReader
+import ro.pub.cs.systems.eim.lab06.clientservercommunication.general.Utilities.getReader
 import java.io.IOException
 import java.net.Socket
 import java.util.concurrent.ExecutorService
@@ -23,9 +22,10 @@ class ClientAsyncTask(private val serverMessageTextView: TextView) {
     init {
         // TODO
         // - initialize executorService with Executors.newSingleThreadExecutor()
-        // executorService = ...
+         executorService = Executors.newSingleThreadExecutor()
+
         // - initialize mainHandler with new Handler(Looper.getMainLooper())
-        // mainHandler = ...
+         mainHandler = Handler(Looper.getMainLooper())
     }
 
     fun execute(serverAddress: String, serverPort: String) {
@@ -33,6 +33,9 @@ class ClientAsyncTask(private val serverMessageTextView: TextView) {
         // - clear the content of serverMessageTextView on the UI thread
         //   using mainHandler?.post() with a lambda that calls setText("")
         // Example: mainHandler?.post { serverMessageTextView.setText("") }
+        mainHandler?.post { serverMessageTextView.text = "" }
+
+
 
         // TODO 
         // - execute the network operation on a background thread using executorService?.execute()
@@ -53,16 +56,33 @@ class ClientAsyncTask(private val serverMessageTextView: TextView) {
         //     * log "Connection closed" (use Constants.TAG and Log.v)
         //     * catch IOException and log it
         // Example structure:
-        // executorService?.execute {
-        //     var socket: Socket? = null
-        //     try {
-        //         // TODO: implement socket connection and reading
-        //     } catch (ioException: IOException) {
-        //         // TODO: handle exception
-        //     } finally {
-        //         // TODO: close socket
-        //     }
-        // }
+         executorService?.execute {
+             var socket: Socket? = null
+             try {
+                 val port = serverPort.toInt()
+                 socket = Socket(serverAddress, port)
+                 Log.v(Constants.TAG, "Connection opened with ${socket.inetAddress}:${socket.localPort}")
+
+                 val bufferedReader = getReader(socket)
+                 var currentLine: String?
+                 while(bufferedReader.readLine().also { currentLine = it } != null) {
+                     val line = currentLine
+                     mainHandler?.post { serverMessageTextView.append("$line\n") }
+                 }
+
+
+             } catch (ioException: IOException) {
+                 Log.e(Constants.TAG, "An exception has occurred: ${ioException.message}")
+
+             } finally {
+                 try {
+                     socket?.close()
+                     Log.v(Constants.TAG, "Connection closed")
+                 } catch (ioException: IOException) {
+                     Log.e(Constants.TAG, "An exception has occurred: ${ioException.message}")
+                 }
+             }
+         }
     }
 }
 
